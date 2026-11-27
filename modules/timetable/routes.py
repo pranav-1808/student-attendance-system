@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.pagination import PaginationParams, get_pagination_params
+from common.schemas import PaginatedResponse, SortingParams
 from db.session import get_db
 from modules.timetable.schemas import (
     TimetableCreate,
@@ -18,7 +19,9 @@ from modules.timetable.services import (
 )
 from modules.timetable.validation import (
     validate_create_timetable,
+    validate_delete_timetable,
     validate_timetable_exists,
+    validate_timetable_sorting,
     validate_update_timetable,
 )
 
@@ -34,17 +37,21 @@ async def create_timetable_route(
     return await create_timetable(timetable, db)
 
 
-@router.get("/", response_model=list[TimetableResponse])
+@router.get("/", response_model=PaginatedResponse[TimetableResponse])
 async def get_timetables_route(
     filters: TimetableFilters = Depends(),
+    sorting: SortingParams = Depends(),
     pagination: PaginationParams = Depends(get_pagination_params),
     db: AsyncSession = Depends(get_db),
 ):
-    """Retrieve timetable entries matching filters and pagination."""
+    """Retrieve timetable entries matching filters, sorting and pagination."""
     timetable_filters = filters.model_dump(exclude_none=True)
+
+    validate_timetable_sorting(sorting)
 
     return await get_timetables(
         filters=timetable_filters,
+        sorting=sorting,
         db=db,
         pagination=pagination,
     )
@@ -76,7 +83,10 @@ async def update_timetable_route(
 
 
 @router.delete("/{timetable_id}", response_model=TimetableResponse)
-async def delete_timetable_route(timetable_id: int, db: AsyncSession = Depends(get_db)):
-    """Delete a timetable entry after validating its existence."""
-    timetable = await validate_timetable_exists(timetable_id, db)
+async def delete_timetable_route(
+    timetable_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a timetable entry after validating its dependencies."""
+    timetable = await validate_delete_timetable(timetable_id, db)
     return await delete_timetable(timetable, db)

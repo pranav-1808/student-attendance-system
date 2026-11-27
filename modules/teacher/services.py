@@ -1,7 +1,9 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from common.pagination import PaginationParams, apply_pagination
+from common.pagination import PaginationParams, get_paginated_results
+from common.schemas import SortingParams
+from common.sorting import apply_sorting
 from modules.teacher.models import Teacher
 from modules.teacher.schemas import TeacherCreate, TeacherUpdate
 
@@ -18,23 +20,33 @@ async def create_teacher(teacher: TeacherCreate, db: AsyncSession):
 
 async def get_teachers(
     filters: dict,
+    sorting: SortingParams,
     db: AsyncSession,
     pagination: PaginationParams,
 ):
-    """Retrieve teachers matching the supplied filters and pagination."""
-    query = select(Teacher)
+    """Retrieve teachers matching filters, sorting and pagination."""
+    query = select(Teacher).where(Teacher.is_active.is_(True))
 
     for field, value in filters.items():
-        if field == "name":
-            query = query.where(Teacher.name.ilike(f"%{value}%"))
+        if field in ("name", "email"):
+            query = query.where(
+                getattr(Teacher, field).ilike(f"%{value}%")
+            )
         elif hasattr(Teacher, field):
             query = query.where(getattr(Teacher, field) == value)
 
-    query = query.order_by(Teacher.id)
-    query = apply_pagination(query, pagination)
+    query = apply_sorting(
+        query=query,
+        model=Teacher,
+        sort_by=sorting.sort_by,
+        sort_order=sorting.sort_order,
+    )
 
-    result = await db.execute(query)
-    return result.scalars().all()
+    return await get_paginated_results(
+        query=query,
+        db=db,
+        pagination=pagination,
+    )
 
 
 async def get_teacher(teacher_id: int, db: AsyncSession):
@@ -59,7 +71,8 @@ async def update_teacher(
 
 
 async def delete_teacher(teacher: Teacher, db: AsyncSession):
-    """Delete a teacher from the database and return the deleted object."""
-    await db.delete(teacher)
+    """Soft delete a teacher while preserving historical timetable records."""
+    teacher.is_active = False
     await db.commit()
+    await db.refresh(teacher)
     return teacher

@@ -3,7 +3,9 @@ from fastapi_filters.ext.sqlalchemy import apply_filters
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from common.pagination import PaginationParams, apply_pagination
+from common.pagination import PaginationParams, get_paginated_results
+from common.schemas import SortingParams
+from common.sorting import apply_sorting
 from modules.attendance.models import Attendance
 from modules.attendance.schemas import AttendanceCreate, AttendanceUpdate
 
@@ -27,18 +29,27 @@ async def create_attendance(attendance: AttendanceCreate, db: AsyncSession):
 
 async def get_attendances(
     filters: FilterSet,
+    sorting: SortingParams,
     db: AsyncSession,
     pagination: PaginationParams,
 ):
-    """Retrieve attendance records matching filters and pagination."""
+    """Retrieve attendance records matching filters, sorting and pagination."""
+
     query = select(Attendance)
     query = apply_filters(query, filters.filter_values)
 
-    query = query.order_by(Attendance.id)
-    query = apply_pagination(query, pagination)
+    query = apply_sorting(
+        query=query,
+        model=Attendance,
+        sort_by=sorting.sort_by,
+        sort_order=sorting.sort_order,
+    )
 
-    result = await db.execute(query)
-    return result.scalars().all()
+    return await get_paginated_results(
+        query=query,
+        db=db,
+        pagination=pagination,
+    )
 
 
 async def get_attendance(attendance_id: int, db: AsyncSession):

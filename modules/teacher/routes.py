@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.pagination import PaginationParams, get_pagination_params
+from common.schemas import PaginatedResponse, SortingParams
 from db.session import get_db
 from modules.teacher.schemas import (
     TeacherCreate,
@@ -18,6 +19,7 @@ from modules.teacher.services import (
 from modules.teacher.validation import (
     validate_create_teacher,
     validate_teacher_exists,
+    validate_teacher_sorting,
     validate_update_teacher,
 )
 
@@ -33,17 +35,21 @@ async def create_teacher_route(
     return await create_teacher(teacher, db)
 
 
-@router.get("/", response_model=list[TeacherResponse])
+@router.get("/", response_model=PaginatedResponse[TeacherResponse])
 async def get_teachers_route(
     filters: TeacherFilters = Depends(),
+    sorting: SortingParams = Depends(),
     pagination: PaginationParams = Depends(get_pagination_params),
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieve teachers matching the supplied filters and pagination."""
     teacher_filters = filters.model_dump(exclude_none=True)
 
+    validate_teacher_sorting(sorting)
+
     return await get_teachers(
         filters=teacher_filters,
+        sorting=sorting,
         db=db,
         pagination=pagination,
     )

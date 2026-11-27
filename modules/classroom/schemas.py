@@ -37,3 +37,12 @@ class ClassResponse(BaseModel):
 
     id: int
     name: str
+
+class ClassPaginatedResponse(BaseModel):
+    """Define the paginated response returned by the Classroom API."""
+
+    total_records: int
+    total_pages: int
+    current_page: int
+    rows_count: int
+    data: list[ClassResponse]

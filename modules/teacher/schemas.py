@@ -6,6 +6,7 @@ class TeacherCreate(BaseModel):
 
     name: str = Field(min_length=1, max_length=100)
     email: EmailStr
+    department_id: int
 
 
 class TeacherUpdate(BaseModel):
@@ -13,13 +14,15 @@ class TeacherUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
     email: EmailStr | None = None
+    department_id: int | None = None
 
 
 class TeacherFilters(BaseModel):
     """Define the filters and pagination options for retrieving teachers."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    email: EmailStr | None = None
+    email: str | None = Field(default=None,min_length=1)
+    department_id: int | None = None
 
 
 class TeacherResponse(BaseModel):
@@ -30,3 +33,5 @@ class TeacherResponse(BaseModel):
     id: int
     name: str
     email: EmailStr
+    department_id: int
+    is_active: bool

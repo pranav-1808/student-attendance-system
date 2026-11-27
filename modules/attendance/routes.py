@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.pagination import PaginationParams, get_pagination_params
+from common.schemas import PaginatedResponse, SortingParams
 from db.session import get_db
 from modules.attendance.schemas import (
     AttendanceCreate,
@@ -17,6 +18,7 @@ from modules.attendance.services import (
 )
 from modules.attendance.validation import (
     validate_attendance_exists,
+    validate_attendance_sorting,
     validate_create_attendance,
     validate_update_attendance,
 )
@@ -33,16 +35,20 @@ async def create_attendance_route(
     return await create_attendance(attendance, db)
 
 
-@router.get("/", response_model=list[AttendanceResponse])
+@router.get("/", response_model=PaginatedResponse[AttendanceResponse])
 async def get_attendances_route(
     filters: AttendanceFilters = Depends(),
+    sorting: SortingParams = Depends(),
     pagination: PaginationParams = Depends(get_pagination_params),
     db: AsyncSession = Depends(get_db),
 ):
-    """Retrieve attendance records matching filters and pagination."""
+    """Retrieve attendance records matching filters, sorting and pagination."""
+
+    validate_attendance_sorting(sorting)
 
     return await get_attendances(
         filters=filters,
+        sorting=sorting,
         db=db,
         pagination=pagination,
     )
