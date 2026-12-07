@@ -3,10 +3,11 @@ from datetime import date
 from sqlalchemy import Boolean, Date, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from common.timestamp import TimestampMixin
 from db.base import Base
 
 
-class Attendance(Base):
+class Attendance(TimestampMixin, Base):
     """Represent a student's attendance record for a timetable entry."""
 
     __tablename__ = "attendance"
@@ -28,6 +29,7 @@ class Attendance(Base):
     timetable_id: Mapped[int] = mapped_column(
         ForeignKey("timetable.id"),
         nullable=False,
+        index=True,
     )
     date: Mapped[date] = mapped_column(
         Date,

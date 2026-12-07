@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.pagination import PaginationParams, get_pagination_params
+from common.schemas import PaginatedResponse, SortingParams
 from db.session import get_db
 from modules.student.schemas import (
     StudentCreate,
@@ -18,6 +19,7 @@ from modules.student.services import (
 from modules.student.validation import (
     validate_create_student,
     validate_student_exists,
+    validate_student_sorting,
     validate_student_update_request,
 )
 
@@ -33,17 +35,20 @@ async def create_student_route(
     return await create_student(student, db)
 
 
-@router.get("/", response_model=list[StudentResponse])
+@router.get("/", response_model=PaginatedResponse[StudentResponse])
 async def get_students_route(
     filters: StudentFilters = Depends(),
+    sorting: SortingParams = Depends(),
     pagination: PaginationParams = Depends(get_pagination_params),
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieve students matching the supplied filters and pagination."""
     student_filters = filters.model_dump(exclude_none=True)
+    validate_student_sorting(sorting)
 
     return await get_students(
         filters=student_filters,
+        sorting=sorting,
         db=db,
         pagination=pagination,
     )

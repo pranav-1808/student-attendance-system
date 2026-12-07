@@ -2,10 +2,13 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from common.schemas import SortingParams
+from common.validation import validate_sorting
 from modules.classroom.models import Class, class_students
 from modules.classroom.services import get_class
 from modules.student.models import Student
 from modules.student.validation import validate_student_exists
+from modules.timetable.models import Timetable
 
 
 async def validate_class_name(name: str, db: AsyncSession, class_id: int | None = None):
@@ -51,6 +54,23 @@ async def validate_update_class(class_id: int, name: str, db: AsyncSession):
     await validate_class_name(name, db, class_id)
     return classroom
 
+async def validate_delete_class(class_id: int, db: AsyncSession):
+    """Prevent deleting a class that has timetable entries."""
+
+    classroom = await validate_class_exists(class_id, db)
+
+    result = await db.execute(
+        select(Timetable.id).where(Timetable.class_id == class_id).limit(1)
+    )
+
+    if result.scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete a class that has timetable entries",
+        )
+
+    return classroom
+
 
 async def validate_remove_student(class_id: int, student_id: int, db: AsyncSession):
     """Validate the class and student exists and are associated"""
@@ -80,3 +100,11 @@ async def validate_add_student(class_id: int, student_id: int, db: AsyncSession)
         )
 
     return classroom, student
+
+def validate_class_sorting(sorting: SortingParams):
+    """Validate sorting parameters for classroom records."""
+
+    validate_sorting(
+        sort_by=sorting.sort_by,
+        model=Class,
+    )

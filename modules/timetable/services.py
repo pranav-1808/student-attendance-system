@@ -1,7 +1,9 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from common.pagination import PaginationParams, apply_pagination
+from common.pagination import PaginationParams, get_paginated_results
+from common.schemas import SortingParams
+from common.sorting import apply_sorting
 from modules.timetable.models import Timetable
 from modules.timetable.schemas import TimetableCreate, TimetableUpdate
 
@@ -24,22 +26,34 @@ async def create_timetable(timetable: TimetableCreate, db: AsyncSession):
 
 async def get_timetables(
     filters: dict,
+    sorting: SortingParams,
     db: AsyncSession,
     pagination: PaginationParams,
 ):
-    """Retrieve timetable entries matching filters and pagination."""
+    """Retrieve filtered and sorted timetable entries with pagination."""
+
     query = select(Timetable)
 
     for field, value in filters.items():
         if field == "subject":
-            query = query.where(Timetable.subject.ilike(f"%{value}%"))
+            query = query.where(
+                Timetable.subject.ilike(f"%{value}%")
+            )
         elif hasattr(Timetable, field):
             query = query.where(getattr(Timetable, field) == value)
 
-    query = query.order_by(Timetable.id)
-    query = apply_pagination(query, pagination)
-    result = await db.execute(query)
-    return result.scalars().all()
+    query = apply_sorting(
+        query=query,
+        model=Timetable,
+        sort_by=sorting.sort_by,
+        sort_order=sorting.sort_order,
+    )
+
+    return await get_paginated_results(
+        query=query,
+        db=db,
+        pagination=pagination,
+    )
 
 
 async def get_timetable(timetable_id: int, db: AsyncSession):

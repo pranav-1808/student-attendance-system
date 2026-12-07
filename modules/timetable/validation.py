@@ -2,7 +2,9 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from common.validation import validate_day
+from common.schemas import SortingParams
+from common.validation import validate_day, validate_sorting
+from modules.attendance.models import Attendance
 from modules.classroom.validation import validate_class_exists
 from modules.teacher.validation import validate_teacher_exists
 from modules.timetable.models import Timetable
@@ -85,3 +87,30 @@ async def validate_timetable_exists(timetable_id: int, db: AsyncSession):
         )
 
     return timetable
+
+async def validate_delete_timetable(timetable_id: int, db: AsyncSession):
+    """Validate that a timetable can be deleted."""
+
+    timetable = await validate_timetable_exists(timetable_id, db)
+
+    result = await db.execute(
+        select(Attendance.id)
+        .where(Attendance.timetable_id == timetable_id)
+        .limit(1)
+    )
+
+    if result.scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete a timetable that has attendance records",
+        )
+
+    return timetable
+
+def validate_timetable_sorting(sorting: SortingParams):
+    """Validate sorting parameters for timetable records."""
+
+    validate_sorting(
+        sort_by=sorting.sort_by,
+        model=Timetable,
+    )

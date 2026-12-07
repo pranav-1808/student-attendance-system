@@ -4,6 +4,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from common.schemas import SortingParams
+from common.validation import validate_sorting
 from modules.attendance.models import Attendance
 from modules.attendance.schemas import AttendanceCreate, AttendanceUpdate
 from modules.attendance.services import get_attendance
@@ -103,3 +105,11 @@ async def validate_update_attendance(
     )
 
     return existing_attendance
+
+def validate_attendance_sorting(sorting: SortingParams):
+    """Validate sorting parameters for attendance records."""
+
+    validate_sorting(
+        sort_by=sorting.sort_by,
+        model=Attendance,
+    )

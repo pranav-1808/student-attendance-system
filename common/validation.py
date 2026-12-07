@@ -4,6 +4,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from common.constants import DAYS_OF_WEEK
 
+SENSITIVE_COLUMNS = {
+    "password",
+    "hashed_password",
+    "access_token",
+    "refresh_token",
+    "secret_key",
+}
+
 
 async def validate_unique_email(
     model, email: str, db: AsyncSession, record_id: int | None = None
@@ -28,3 +36,18 @@ def validate_day(day: str):
         )
 
     return day
+
+def validate_sorting(sort_by: str, model):
+    """Validate sorting against model columns, excluding sensitive fields."""
+
+    available_columns = {
+        column.name for column in model.__table__.columns
+    }
+
+    allowed_columns = available_columns - SENSITIVE_COLUMNS
+
+    if sort_by not in allowed_columns:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Sorting by '{sort_by}' is not allowed.",
+        )

@@ -3,7 +3,9 @@ from fastapi_filters.ext.sqlalchemy import apply_filters
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from common.pagination import PaginationParams, apply_pagination
+from common.pagination import PaginationParams, get_paginated_results
+from common.schemas import SortingParams
+from common.sorting import apply_sorting
 from modules.classroom.models import Class, class_students
 from modules.classroom.schemas import ClassCreate, ClassUpdate
 from modules.student.models import Student
@@ -21,15 +23,26 @@ async def create_class(classroom: ClassCreate, db: AsyncSession):
 async def get_classes(
     db: AsyncSession,
     query_filters: FilterSet,
+    sorting: SortingParams,
     pagination: PaginationParams,
 ):
-    """Retrieve classrooms matching filters and pagination."""
+    """Retrieve classrooms matching filters, sorting and pagination."""
+
     query = select(Class)
     query = apply_filters(query, query_filters.filter_values)
-    query = query.order_by(Class.id)
-    query = apply_pagination(query, pagination)
-    result = await db.execute(query)
-    return result.scalars().all()
+
+    query = apply_sorting(
+        query=query,
+        model=Class,
+        sort_by=sorting.sort_by,
+        sort_order=sorting.sort_order,
+    )
+
+    return await get_paginated_results(
+        query=query,
+        db=db,
+        pagination=pagination,
+    )
 
 
 async def get_class(class_id: int, db: AsyncSession):

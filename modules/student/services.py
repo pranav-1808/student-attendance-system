@@ -1,7 +1,9 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from common.pagination import PaginationParams, apply_pagination
+from common.pagination import PaginationParams, get_paginated_results
+from common.schemas import SortingParams
+from common.sorting import apply_sorting
 from modules.student.models import Student
 from modules.student.schemas import StudentCreate, StudentUpdate
 
@@ -18,23 +20,36 @@ async def create_student(student: StudentCreate, db: AsyncSession):
 
 async def get_students(
     filters: dict,
+    sorting: SortingParams,
     db: AsyncSession,
     pagination: PaginationParams,
 ):
-    """Retrieve students matching the supplied filters and pagination."""
-    query = select(Student)
+    """Retrieve students matching filters, sorting and pagination."""
+    query = select(Student).where(Student.is_active.is_(True))
 
+    # Apply filters
     for field, value in filters.items():
-        if field == "name":
-            query = query.where(Student.name.ilike(f"%{value}%"))
+        if field in ("name", "email"):
+            query = query.where(
+                getattr(Student, field).ilike(f"%{value}%")
+            )
         elif hasattr(Student, field):
             query = query.where(getattr(Student, field) == value)
 
-    query = query.order_by(Student.id)
-    query = apply_pagination(query, pagination)
-    result = await db.execute(query)
-    return result.scalars().all()
+    # Apply sorting
+    query = apply_sorting(
+        query=query,
+        model=Student,
+        sort_by=sorting.sort_by,
+        sort_order=sorting.sort_order,
+    )
 
+    # Apply pagination and execute query
+    return await get_paginated_results(
+        query=query,
+        db=db,
+        pagination=pagination,
+    )
 
 async def get_student(student_id: int, db: AsyncSession):
     """Retrieve a student by ID, or return None if not found."""
@@ -57,7 +72,8 @@ async def update_student(
 
 
 async def delete_student(student: Student, db: AsyncSession):
-    """Delete a student from the database and return the deleted object."""
-    await db.delete(student)
+    """Soft delete a student while preserving historical records."""
+    student.is_active = False
     await db.commit()
+    await db.refresh(student)
     return student

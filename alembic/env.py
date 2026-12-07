@@ -13,6 +13,7 @@ from modules.classroom.models import Class, class_students
 from modules.student.models import Student
 from modules.teacher.models import Teacher
 from modules.timetable.models import Timetable
+from modules.department.models import Department
 
 config = context.config
 
